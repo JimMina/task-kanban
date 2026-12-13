@@ -13,7 +13,10 @@ export async function TaskBoardLoader() {
 
   if (error) {
     return (
-      <p role="alert" className="text-red-600">
+      <p
+        role="alert"
+        className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+      >
         タスクの読み込みに失敗しました。時間をおいて再読み込みしてください。
       </p>
     );

@@ -1,9 +1,16 @@
 "use client";
 
 import { type FormEvent, useId, useState } from "react";
+import { Plus } from "lucide-react";
 import type { ActionResult } from "@/app/actions";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { TaskCard } from "@/components/task-card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import {
   DESCRIPTION_MAX_LENGTH,
   TASK_STATUSES,
@@ -12,6 +19,13 @@ import {
   type TaskStatus,
   validateTaskInput,
 } from "@/lib/tasks/validation";
+
+// 列見出しの色の丸（ステータスごと）
+const STATUS_DOT_CLASS: Record<TaskStatus, string> = {
+  todo: "bg-slate-400",
+  in_progress: "bg-blue-500",
+  done: "bg-emerald-500",
+};
 
 type KanbanBoardProps = {
   initialTasks: Task[];
@@ -63,24 +77,34 @@ export function KanbanBoard({
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="grid gap-4 md:grid-cols-3">
+    <>
+      <div className="grid items-start gap-4 md:grid-cols-3">
         {TASK_STATUSES.map((status) => {
           const columnTasks = tasks.filter((task) => task.status === status.value);
           return (
             <section
               key={status.value}
               aria-label={status.label}
-              className="flex flex-col gap-3 rounded-lg bg-zinc-100 p-3 dark:bg-zinc-800/50"
+              className="flex flex-col gap-2.5 rounded-2xl border bg-muted/40 p-3"
             >
-              <h2 className="font-semibold">
+              <h2 className="flex items-center gap-2 px-1 py-0.5 text-sm font-semibold">
+                <span
+                  aria-hidden="true"
+                  className={cn("size-2.5 rounded-full", STATUS_DOT_CLASS[status.value])}
+                />
                 {status.label}
-                <span className="ml-2 text-sm font-normal text-zinc-500" aria-label={`${columnTasks.length}件`}>
+                <Badge
+                  variant="secondary"
+                  className="ml-auto tabular-nums"
+                  aria-label={`${columnTasks.length}件`}
+                >
                   {columnTasks.length}
-                </span>
+                </Badge>
               </h2>
               {columnTasks.length === 0 ? (
-                <p className="text-sm text-zinc-500">タスクはありません</p>
+                <p className="rounded-xl border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
+                  タスクはありません
+                </p>
               ) : (
                 columnTasks.map((task) => (
                   <TaskCard
@@ -113,7 +137,7 @@ export function KanbanBoard({
           onCancel={closeDeleteDialog}
         />
       )}
-    </div>
+    </>
   );
 }
 
@@ -163,13 +187,15 @@ function AddTaskForm({
 
   if (!isOpen) {
     return (
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        className="w-full justify-start text-muted-foreground"
         onClick={() => setIsOpen(true)}
-        className="rounded-md px-2 py-1 text-left text-sm text-zinc-600 hover:bg-zinc-200 dark:text-zinc-400 dark:hover:bg-zinc-700"
       >
-        ＋ タスクを追加
-      </button>
+        <Plus aria-hidden="true" />
+        タスクを追加
+      </Button>
     );
   }
 
@@ -177,51 +203,41 @@ function AddTaskForm({
     <form
       aria-label={`${statusLabel}にタスクを追加`}
       onSubmit={handleSubmit}
-      className="flex flex-col gap-2 rounded-md border border-zinc-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900"
+      className="rounded-xl bg-card p-3 text-card-foreground shadow-xs ring-1 ring-foreground/10"
     >
       <input type="hidden" name="status" value={status} />
-      <label htmlFor={`${fieldId}-title`} className="text-sm font-medium">
-        タイトル
-      </label>
-      <input
-        id={`${fieldId}-title`}
-        name="title"
-        maxLength={TITLE_MAX_LENGTH}
-        placeholder="例: 企画書を書く"
-        className="rounded border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-      />
-      <label htmlFor={`${fieldId}-description`} className="text-sm font-medium">
-        説明
-      </label>
-      <textarea
-        id={`${fieldId}-description`}
-        name="description"
-        maxLength={DESCRIPTION_MAX_LENGTH}
-        rows={2}
-        className="rounded border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-      />
-      {error && (
-        <p role="alert" className="text-sm text-red-600">
-          {error}
-        </p>
-      )}
-      <div className="flex justify-end gap-2">
-        <button
-          type="button"
-          onClick={close}
-          disabled={pending}
-          className="rounded-md border border-zinc-300 px-3 py-1 text-sm hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
-        >
-          キャンセル
-        </button>
-        <button
-          type="submit"
-          disabled={pending}
-          className="rounded-md bg-zinc-900 px-3 py-1 text-sm text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
-        >
-          追加
-        </button>
-      </div>
+      <FieldGroup className="gap-3">
+        <Field data-invalid={error ? true : undefined}>
+          <FieldLabel htmlFor={`${fieldId}-title`}>タイトル</FieldLabel>
+          <Input
+            id={`${fieldId}-title`}
+            name="title"
+            maxLength={TITLE_MAX_LENGTH}
+            placeholder="例: 企画書を書く"
+            aria-invalid={error ? true : undefined}
+            autoFocus
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={`${fieldId}-description`}>説明</FieldLabel>
+          <Textarea
+            id={`${fieldId}-description`}
+            name="description"
+            maxLength={DESCRIPTION_MAX_LENGTH}
+            rows={2}
+            placeholder="任意"
+          />
+        </Field>
+        {error && <FieldError>{error}</FieldError>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={close} disabled={pending}>
+            キャンセル
+          </Button>
+          <Button type="submit" size="sm" disabled={pending}>
+            追加
+          </Button>
+        </div>
+      </FieldGroup>
     </form>
   );
 }

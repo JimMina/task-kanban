@@ -1,7 +1,14 @@
 "use client";
 
 import { type FormEvent, useId, useState } from "react";
+import { Pencil, Trash2 } from "lucide-react";
 import type { ActionResult } from "@/app/actions";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import {
   DESCRIPTION_MAX_LENGTH,
   TASK_STATUSES,
@@ -54,97 +61,95 @@ export function TaskCard({
   }
 
   return (
-    <article
-      aria-label={task.title}
-      className="rounded-md border border-zinc-200 bg-white p-3 shadow-sm dark:border-zinc-700 dark:bg-zinc-900"
-    >
-      {isEditing ? (
-        <form aria-label="タスクを編集" onSubmit={handleSubmit} className="flex flex-col gap-2">
-          <label htmlFor={`${fieldId}-title`} className="text-xs font-medium">
-            タイトル
-          </label>
-          <input
-            id={`${fieldId}-title`}
-            name="title"
-            defaultValue={task.title}
-            maxLength={TITLE_MAX_LENGTH}
-            className="rounded border border-zinc-300 px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-800"
-          />
-          <label htmlFor={`${fieldId}-description`} className="text-xs font-medium">
-            説明
-          </label>
-          <textarea
-            id={`${fieldId}-description`}
-            name="description"
-            defaultValue={task.description}
-            maxLength={DESCRIPTION_MAX_LENGTH}
-            rows={3}
-            className="rounded border border-zinc-300 px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-800"
-          />
-          <label htmlFor={`${fieldId}-status`} className="text-xs font-medium">
-            ステータス
-          </label>
-          <select
-            id={`${fieldId}-status`}
-            name="status"
-            defaultValue={task.status}
-            className="rounded border border-zinc-300 px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-800"
-          >
-            {TASK_STATUSES.map((status) => (
-              <option key={status.value} value={status.value}>
-                {status.label}
-              </option>
-            ))}
-          </select>
-          {error && (
-            <p role="alert" className="text-sm text-red-600">
-              {error}
-            </p>
-          )}
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={closeEditor}
-              disabled={pending}
-              className="rounded border border-zinc-300 px-3 py-1 text-sm hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
-            >
-              キャンセル
-            </button>
-            <button
-              type="submit"
-              disabled={pending}
-              className="rounded bg-zinc-900 px-3 py-1 text-sm text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
-            >
-              保存
-            </button>
+    <article aria-label={task.title}>
+      <Card
+        size="sm"
+        className="px-3 shadow-xs transition-shadow hover:shadow-md"
+      >
+        {isEditing ? (
+          <form aria-label="タスクを編集" onSubmit={handleSubmit}>
+            <FieldGroup className="gap-3">
+              <Field data-invalid={error ? true : undefined}>
+                <FieldLabel htmlFor={`${fieldId}-title`}>タイトル</FieldLabel>
+                <Input
+                  id={`${fieldId}-title`}
+                  name="title"
+                  defaultValue={task.title}
+                  maxLength={TITLE_MAX_LENGTH}
+                  aria-invalid={error ? true : undefined}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${fieldId}-description`}>説明</FieldLabel>
+                <Textarea
+                  id={`${fieldId}-description`}
+                  name="description"
+                  defaultValue={task.description}
+                  maxLength={DESCRIPTION_MAX_LENGTH}
+                  rows={3}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${fieldId}-status`}>ステータス</FieldLabel>
+                <NativeSelect
+                  id={`${fieldId}-status`}
+                  name="status"
+                  defaultValue={task.status}
+                  className="w-full"
+                >
+                  {TASK_STATUSES.map((status) => (
+                    <NativeSelectOption key={status.value} value={status.value}>
+                      {status.label}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </Field>
+              {error && <FieldError>{error}</FieldError>}
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={closeEditor} disabled={pending}>
+                  キャンセル
+                </Button>
+                <Button type="submit" size="sm" disabled={pending}>
+                  保存
+                </Button>
+              </div>
+            </FieldGroup>
+          </form>
+        ) : (
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <h3 className="font-medium break-words">{task.title}</h3>
+              {task.description && (
+                <p className="mt-1 text-sm whitespace-pre-wrap break-words text-muted-foreground">
+                  {task.description}
+                </p>
+              )}
+            </div>
+            <div className="-mt-0.5 -mr-1 flex shrink-0 gap-0.5">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="編集"
+                className="text-muted-foreground"
+                onClick={() => setIsEditing(true)}
+              >
+                <Pencil aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="削除"
+                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => onDeleteRequest(task)}
+              >
+                <Trash2 aria-hidden="true" />
+              </Button>
+            </div>
           </div>
-        </form>
-      ) : (
-        <>
-          <h3 className="font-medium break-words">{task.title}</h3>
-          {task.description && (
-            <p className="mt-1 text-sm whitespace-pre-wrap break-words text-zinc-600 dark:text-zinc-400">
-              {task.description}
-            </p>
-          )}
-          <div className="mt-3 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setIsEditing(true)}
-              className="rounded px-2 py-1 text-xs text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
-            >
-              編集
-            </button>
-            <button
-              type="button"
-              onClick={() => onDeleteRequest(task)}
-              className="rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
-            >
-              削除
-            </button>
-          </div>
-        </>
-      )}
+        )}
+      </Card>
     </article>
   );
 }

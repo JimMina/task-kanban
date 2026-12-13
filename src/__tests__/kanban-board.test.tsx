@@ -49,7 +49,7 @@ function getColumn(name: ColumnName) {
 
 function openAddForm(column: ColumnName) {
   fireEvent.click(
-    within(getColumn(column)).getByRole("button", { name: "＋ タスクを追加" }),
+    within(getColumn(column)).getByRole("button", { name: "タスクを追加" }),
   );
   return within(getColumn(column)).getByRole("form", {
     name: `${column}にタスクを追加`,
@@ -104,7 +104,7 @@ describe("一覧表示", () => {
 
 describe("追加", () => {
   test.each<ColumnName>(["未着手", "進行中", "完了"])(
-    "「%s」列の「＋ タスクを追加」を押すと、その列に追加フォームが開く",
+    "「%s」列の「タスクを追加」を押すと、その列に追加フォームが開く",
     (column) => {
       renderBoard([]);
 
@@ -112,12 +112,12 @@ describe("追加", () => {
 
       expect(within(form).getByLabelText("タイトル")).toBeDefined();
       expect(
-        within(getColumn(column)).queryByRole("button", { name: "＋ タスクを追加" }),
+        within(getColumn(column)).queryByRole("button", { name: "タスクを追加" }),
       ).toBeNull();
     },
   );
 
-  test("追加フォームでキャンセルするとフォームが閉じ、「＋ タスクを追加」ボタンに戻る", () => {
+  test("追加フォームでキャンセルするとフォームが閉じ、「タスクを追加」ボタンに戻る", () => {
     const { createTaskAction } = renderBoard([]);
     const form = openAddForm("進行中");
 
@@ -125,7 +125,7 @@ describe("追加", () => {
 
     expect(screen.queryByRole("form", { name: "進行中にタスクを追加" })).toBeNull();
     expect(
-      within(getColumn("進行中")).getByRole("button", { name: "＋ タスクを追加" }),
+      within(getColumn("進行中")).getByRole("button", { name: "タスクを追加" }),
     ).toBeDefined();
     expect(createTaskAction).not.toHaveBeenCalled();
   });
@@ -389,6 +389,7 @@ describe("削除", () => {
     expect((await within(dialog).findByRole("alert")).textContent).toBe(
       "タスクの削除に失敗しました",
     );
-    expect(screen.getByRole("article", { name: "買い物" })).toBeDefined();
+    // ダイアログが開いている間、背後の画面は aria-hidden になるため hidden: true で探す
+    expect(screen.getByRole("article", { name: "買い物", hidden: true })).toBeDefined();
   });
 });
