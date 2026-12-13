@@ -23,8 +23,8 @@ import {
 // 列見出しの色の丸（ステータスごと）
 const STATUS_DOT_CLASS: Record<TaskStatus, string> = {
   todo: "bg-slate-400",
-  in_progress: "bg-blue-500",
-  done: "bg-emerald-500",
+  in_progress: "bg-gold",
+  done: "bg-primary",
 };
 
 type KanbanBoardProps = {

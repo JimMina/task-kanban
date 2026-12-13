@@ -98,7 +98,8 @@ task-kanban/
 ## デザインルール
 
 - UI は shadcn/ui の部品で組む。素の `<button>` や `<input>` に見た目のクラスを直接書かない。必要な部品がなければ `npx shadcn@latest add` で追加する。
-- 色はテーマ変数のクラス（`bg-card` / `bg-muted` / `text-muted-foreground` / `text-destructive` / `border` など）を使う。`zinc-500` や `red-600` のような色を直接書かない。例外はステータスの色の丸だけ（`kanban-board.tsx` の `STATUS_DOT_CLASS`: 未着手=slate、進行中=blue、完了=emerald）。
+- 色はテーマ変数のクラス（`bg-card` / `bg-muted` / `text-muted-foreground` / `text-destructive` / `border` など）を使う。`zinc-500` や `red-600` のような色を直接書かない。例外はステータスの色の丸の未着手（`slate-400`）だけ（`kanban-board.tsx` の `STATUS_DOT_CLASS`: 未着手=slate、進行中=`bg-gold`、完了=`bg-primary`）。
+- 配色は緑（`--primary`）とゴールド（`--gold`、`globals.css` で追加した独自変数。クラスは `bg-gold` / `text-gold`）。ゴールドは白背景で文字色にすると読みにくいので、背景・丸・アイコンだけに使う。
 - 見た目の基準:
   - 列: `rounded-2xl border bg-muted/40 p-3`。見出しは色の丸＋ステータス名＋件数の `Badge variant="secondary"`。
   - カード: `Card size="sm"`。マウスを乗せると影が濃くなる（`hover:shadow-md`）。
