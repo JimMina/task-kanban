@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 概要
 
-タスクをカンバン形式で管理する Web アプリケーション。現在は Create Next App の初期構成に Vitest によるテスト環境を追加した段階。
+タスクをカンバン形式で管理する Web アプリケーション。現在は Create Next App の初期構成に、Vitest によるテスト環境と Supabase への接続設定を追加した段階。
 
 ## 技術スタック
 
@@ -14,7 +14,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - UI: React 19.3
 - 言語: TypeScript 5
 - スタイリング: Tailwind CSS v4.3
-- データベース: Supabase
+- データベース: Supabase（`@supabase/supabase-js` + `@supabase/ssr`）
 - テスト: Vitest 5 + React Testing Library（jsdom）
 - Lint: ESLint 10（`eslint-config-next`）
 
@@ -34,6 +34,9 @@ task-kanban/
 │   │   ├── layout.tsx
 │   │   ├── page.tsx
 │   │   └── globals.css   # Tailwind 読み込み・テーマ変数（@theme inline）
+│   ├── lib/
+│   │   └── supabase/     # Supabase クライアントと接続確認
+│   ├── instrumentation.ts  # サーバー起動時の Supabase 接続チェック
 │   └── __tests__/        # Vitest のテスト
 ├── public/               # 静的ファイル
 ├── next.config.ts
@@ -43,6 +46,19 @@ task-kanban/
 ```
 
 - パスエイリアス `@/*` は `./src/*` を指す。
+
+## Supabase
+
+- プロジェクト: `task-kanban`（ref: `npzuhupbmsuimplhccxr`、リージョン: ap-northeast-1）。
+- 環境変数: `NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`。キー名は `.env.example`、実際の値は `.env.local`（コミットしない）に置く。
+- クライアント:
+  - `@/lib/supabase/client`: ブラウザ用（`createBrowserClient`）
+  - `@/lib/supabase/server`: サーバー用（`createServerClient` + cookie管理）
+  - どちらも `createClient()` をエクスポート。サーバー用は `async` 関数（`await cookies()` のため）。
+- **注意**: アプリのデータ取得には REST API を直接呼ばず、`@supabase/supabase-js` のクライアント（`@/lib/supabase/client` / `server`）を使うこと。cookie によるセッション管理はクライアント経由でないと効かず、型付け（スキーマから生成した型）もクライアントを前提にするため。（`check-connection.ts` は起動時の疎通確認のためだけに `fetch` を直接使っている例外）
+- Server Components からは cookie を書き込めないため、`server.ts` の `setAll` は例外を無視している。認証を導入するときは `proxy.ts` でのセッション更新が必要（未実装）。
+- 起動時の接続チェック: `src/instrumentation.ts` の `register()` が Node.js ランタイムのときに `checkSupabaseConnection()` を実行する。成功したときは何も出力せず、環境変数が足りないときと接続に失敗したときだけ `console.error` で出力する。
+- テストでは外部依存の `fetch` を `vi.stubGlobal` でモックする（例: `src/__tests__/check-connection.test.ts`）。
 
 ## 開発コマンド
 
@@ -90,3 +106,4 @@ task-kanban/
 ## MCP活用ルール
 
 - Next.js・Supabase・Vitestなどの最新仕様はContext7 MCPを使って公式ドキュメントを確認してください
+- Supabase MCPサーバーが利用可能。プロジェクト操作（マイグレーション適用、SQL実行、Edge Functions等）に使用する。
