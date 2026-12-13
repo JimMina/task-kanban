@@ -41,12 +41,19 @@ function renderBoard(initialTasks: Task[] = []) {
   return { ...utils, createTaskAction, updateTaskAction, deleteTaskAction };
 }
 
-function getColumn(name: "未着手" | "進行中" | "完了") {
+type ColumnName = "未着手" | "進行中" | "完了";
+
+function getColumn(name: ColumnName) {
   return screen.getByRole("region", { name });
 }
 
-function getAddForm() {
-  return screen.getByRole("form", { name: "タスクを追加" });
+function openAddForm(column: ColumnName) {
+  fireEvent.click(
+    within(getColumn(column)).getByRole("button", { name: "＋ タスクを追加" }),
+  );
+  return within(getColumn(column)).getByRole("form", {
+    name: `${column}にタスクを追加`,
+  });
 }
 
 describe("一覧表示", () => {
@@ -96,28 +103,97 @@ describe("一覧表示", () => {
 });
 
 describe("追加", () => {
-  test("タイトルを入力して追加すると、すぐ「未着手」列に表示されフォームが空になる", async () => {
+  test.each<ColumnName>(["未着手", "進行中", "完了"])(
+    "「%s」列の「＋ タスクを追加」を押すと、その列に追加フォームが開く",
+    (column) => {
+      renderBoard([]);
+
+      const form = openAddForm(column);
+
+      expect(within(form).getByLabelText("タイトル")).toBeDefined();
+      expect(
+        within(getColumn(column)).queryByRole("button", { name: "＋ タスクを追加" }),
+      ).toBeNull();
+    },
+  );
+
+  test("追加フォームでキャンセルするとフォームが閉じ、「＋ タスクを追加」ボタンに戻る", () => {
+    const { createTaskAction } = renderBoard([]);
+    const form = openAddForm("進行中");
+
+    fireEvent.click(within(form).getByRole("button", { name: "キャンセル" }));
+
+    expect(screen.queryByRole("form", { name: "進行中にタスクを追加" })).toBeNull();
+    expect(
+      within(getColumn("進行中")).getByRole("button", { name: "＋ タスクを追加" }),
+    ).toBeDefined();
+    expect(createTaskAction).not.toHaveBeenCalled();
+  });
+
+  test("「未着手」列からタイトルを入力して追加すると、すぐ「未着手」列に表示されフォームが閉じる", async () => {
     const { createTaskAction } = renderBoard([]);
     createTaskAction.mockResolvedValue({
       ok: true,
       data: buildTask({ id: "new", title: "新規タスク", description: "" }),
     });
-    const form = getAddForm();
-    const titleInput = within(form).getByLabelText("タイトル");
+    const form = openAddForm("未着手");
 
-    fireEvent.change(titleInput, { target: { value: "新規タスク" } });
+    fireEvent.change(within(form).getByLabelText("タイトル"), {
+      target: { value: "新規タスク" },
+    });
     fireEvent.click(within(form).getByRole("button", { name: "追加" }));
 
     expect(
       await within(getColumn("未着手")).findByRole("article", { name: "新規タスク" }),
     ).toBeDefined();
     expect(createTaskAction).toHaveBeenCalledTimes(1);
-    expect(titleInput).toHaveProperty("value", "");
+    expect(screen.queryByRole("form", { name: "未着手にタスクを追加" })).toBeNull();
+  });
+
+  test.each<[ColumnName, string]>([
+    ["未着手", "todo"],
+    ["進行中", "in_progress"],
+    ["完了", "done"],
+  ])("「%s」列から追加すると、ステータス %s で追加処理が呼ばれる", (column, status) => {
+    const { createTaskAction } = renderBoard([]);
+    createTaskAction.mockReturnValue(new Promise(() => {}));
+    const form = openAddForm(column);
+
+    fireEvent.change(within(form).getByLabelText("タイトル"), {
+      target: { value: "新規タスク" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "追加" }));
+
+    expect(createTaskAction).toHaveBeenCalledTimes(1);
+    const formData: FormData = createTaskAction.mock.calls[0][0];
+    expect(formData.get("status")).toBe(status);
+  });
+
+  test.each<[ColumnName, "in_progress" | "done"]>([
+    ["進行中", "in_progress"],
+    ["完了", "done"],
+  ])("「%s」列から追加すると、すぐその列に表示される", async (column, status) => {
+    const { createTaskAction } = renderBoard([]);
+    createTaskAction.mockResolvedValue({
+      ok: true,
+      data: buildTask({ id: "new", title: "新規タスク", status }),
+    });
+    const form = openAddForm(column);
+
+    fireEvent.change(within(form).getByLabelText("タイトル"), {
+      target: { value: "新規タスク" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "追加" }));
+
+    expect(
+      await within(getColumn(column)).findByRole("article", { name: "新規タスク" }),
+    ).toBeDefined();
+    expect(within(getColumn("未着手")).queryByRole("article", { name: "新規タスク" })).toBeNull();
   });
 
   test("タイトルが空のまま追加するとエラーが表示され、追加処理は呼ばれない", () => {
     const { createTaskAction } = renderBoard([]);
-    const form = getAddForm();
+    const form = openAddForm("未着手");
 
     fireEvent.click(within(form).getByRole("button", { name: "追加" }));
 
@@ -127,13 +203,13 @@ describe("追加", () => {
     expect(createTaskAction).not.toHaveBeenCalled();
   });
 
-  test("追加に失敗するとエラーが表示され、一覧は変わらない", async () => {
+  test("追加に失敗するとエラーが表示されてフォームは開いたままになり、一覧は変わらない", async () => {
     const { createTaskAction } = renderBoard([]);
     createTaskAction.mockResolvedValue({
       ok: false,
       error: "タスクの追加に失敗しました",
     });
-    const form = getAddForm();
+    const form = openAddForm("未着手");
 
     fireEvent.change(within(form).getByLabelText("タイトル"), {
       target: { value: "新規タスク" },
@@ -143,6 +219,7 @@ describe("追加", () => {
     expect((await within(form).findByRole("alert")).textContent).toBe(
       "タスクの追加に失敗しました",
     );
+    expect(screen.getByRole("form", { name: "未着手にタスクを追加" })).toBeDefined();
     expect(screen.queryByRole("article", { name: "新規タスク" })).toBeNull();
   });
 });

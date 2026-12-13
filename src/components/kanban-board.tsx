@@ -9,6 +9,7 @@ import {
   TASK_STATUSES,
   TITLE_MAX_LENGTH,
   type Task,
+  type TaskStatus,
   validateTaskInput,
 } from "@/lib/tasks/validation";
 
@@ -63,10 +64,6 @@ export function KanbanBoard({
 
   return (
     <div className="flex flex-col gap-6">
-      <AddTaskForm
-        createTaskAction={createTaskAction}
-        onCreated={(task) => setTasks((current) => [...current, task])}
-      />
       <div className="grid gap-4 md:grid-cols-3">
         {TASK_STATUSES.map((status) => {
           const columnTasks = tasks.filter((task) => task.status === status.value);
@@ -95,6 +92,12 @@ export function KanbanBoard({
                   />
                 ))
               )}
+              <AddTaskForm
+                status={status.value}
+                statusLabel={status.label}
+                createTaskAction={createTaskAction}
+                onCreated={(task) => setTasks((current) => [...current, task])}
+              />
             </section>
           );
         })}
@@ -115,19 +118,27 @@ export function KanbanBoard({
 }
 
 type AddTaskFormProps = {
+  status: TaskStatus;
+  statusLabel: string;
   createTaskAction: (formData: FormData) => Promise<ActionResult<Task>>;
   onCreated: (task: Task) => void;
 };
 
-function AddTaskForm({ createTaskAction, onCreated }: AddTaskFormProps) {
+// 列ごとの追加フォーム（ボタンで開閉し、その列のステータスで追加する）
+function AddTaskForm({
+  status,
+  statusLabel,
+  createTaskAction,
+  onCreated,
+}: AddTaskFormProps) {
+  const [isOpen, setIsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const fieldId = useId();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const formData = new FormData(form);
+    const formData = new FormData(event.currentTarget);
     const validation = validateTaskInput(formData);
     if (!validation.ok) {
       setError(Object.values(validation.errors).join(" "));
@@ -142,16 +153,33 @@ function AddTaskForm({ createTaskAction, onCreated }: AddTaskFormProps) {
       return;
     }
     onCreated(result.data);
+    close();
+  }
+
+  function close() {
+    setIsOpen(false);
     setError(null);
-    form.reset();
+  }
+
+  if (!isOpen) {
+    return (
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="rounded-md px-2 py-1 text-left text-sm text-zinc-600 hover:bg-zinc-200 dark:text-zinc-400 dark:hover:bg-zinc-700"
+      >
+        ＋ タスクを追加
+      </button>
+    );
   }
 
   return (
     <form
-      aria-label="タスクを追加"
+      aria-label={`${statusLabel}にタスクを追加`}
       onSubmit={handleSubmit}
-      className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-4 dark:border-zinc-700"
+      className="flex flex-col gap-2 rounded-md border border-zinc-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900"
     >
+      <input type="hidden" name="status" value={status} />
       <label htmlFor={`${fieldId}-title`} className="text-sm font-medium">
         タイトル
       </label>
@@ -177,13 +205,23 @@ function AddTaskForm({ createTaskAction, onCreated }: AddTaskFormProps) {
           {error}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={pending}
-        className="self-end rounded-md bg-zinc-900 px-4 py-2 text-sm text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
-      >
-        追加
-      </button>
+      <div className="flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={close}
+          disabled={pending}
+          className="rounded-md border border-zinc-300 px-3 py-1 text-sm hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
+        >
+          キャンセル
+        </button>
+        <button
+          type="submit"
+          disabled={pending}
+          className="rounded-md bg-zinc-900 px-3 py-1 text-sm text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+        >
+          追加
+        </button>
+      </div>
     </form>
   );
 }
