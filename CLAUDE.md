@@ -59,6 +59,7 @@ task-kanban/
 - Server Components からは cookie を書き込めないため、`server.ts` の `setAll` は例外を無視している。認証を導入するときは `proxy.ts` でのセッション更新が必要（未実装）。
 - 起動時の接続チェック: `src/instrumentation.ts` の `register()` が Node.js ランタイムのときに `checkSupabaseConnection()` を実行する。成功したときは何も出力せず、環境変数が足りないときと接続に失敗したときだけ `console.error` で出力する。
 - テストでは外部依存の `fetch` を `vi.stubGlobal` でモックする（例: `src/__tests__/check-connection.test.ts`）。
+- 新しいテーブルは anon / authenticated へのテーブル権限が自動で付かないため、マイグレーションで RLS ポリシーと一緒に `grant` も書くこと。
 
 ## 開発コマンド
 
