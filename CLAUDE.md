@@ -28,7 +28,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### shadcn/ui
 
-- 設定は `components.json`。部品は `npx shadcn@latest add <名前>` で `src/components/ui/` に追加する（まだ部品は入れていない）。
+- 設定は `components.json`。部品は `npx shadcn@latest add <名前>` で `src/components/ui/` に追加する（導入済み: button / card / input / textarea / field / label / native-select / alert-dialog / badge / skeleton / separator）。
 - 土台は Radix ではなく Base UI（`@base-ui/react`）。部品の props や API は Context7 で Base UI 版のドキュメントを確認する。
 - クラス名の結合は `@/lib/utils` の `cn()` を使う（`cn` パッケージをそのまま再エクスポートしている）。
 - ダークモードは `.dark` クラス方式（`@custom-variant dark`）。OS の設定では自動で切り替わらない。
@@ -45,7 +45,7 @@ task-kanban/
 │   │   ├── actions.ts    # Server Actions（タスクの追加・編集・削除）
 │   │   └── globals.css   # Tailwind 読み込み・テーマ変数（@theme inline）
 │   ├── components/       # カンバン画面のコンポーネント
-│   │   └── ui/           # shadcn/ui の部品（CLI で追加。未作成）
+│   │   └── ui/           # shadcn/ui の部品（CLI で追加。手で編集しない）
 │   ├── lib/
 │   │   ├── supabase/     # Supabase クライアントと接続確認
 │   │   ├── tasks/        # タスクの型・ステータス定義・入力チェック
@@ -93,7 +93,27 @@ task-kanban/
 - すぐに反映する仕組み: `KanbanBoard` はタスクをローカル state で持ち、action の結果ですぐ更新する。サーバーから新しい `initialTasks` が届いたら、その内容に置き換える。
 - 入力チェック: `validateTaskInput()` をクライアントとサーバーの両方で使う。文字数はコードポイントで数える（DB の `char_length` と同じ）。
 - ステータス: 値と表示名は `TASK_STATUSES` で一元管理する。DB の `status` は string 型なので、`toTask()` で `Task` 型に変換してから使う。
-- 画面: 列ごとに「＋ タスクを追加」フォームがあり、その列のステータスで追加する。削除の前に確認ダイアログ（`ConfirmDialog`）を出す。
+- 画面: 列ごとに「タスクを追加」フォームがあり、その列のステータスで追加する。削除の前に確認ダイアログ（`ConfirmDialog`）を出す。
+
+## デザインルール
+
+- UI は shadcn/ui の部品で組む。素の `<button>` や `<input>` に見た目のクラスを直接書かない。必要な部品がなければ `npx shadcn@latest add` で追加する。
+- 色はテーマ変数のクラス（`bg-card` / `bg-muted` / `text-muted-foreground` / `text-destructive` / `border` など）を使う。`zinc-500` や `red-600` のような色を直接書かない。例外はステータスの色の丸だけ（`kanban-board.tsx` の `STATUS_DOT_CLASS`: 未着手=slate、進行中=blue、完了=emerald）。
+- 見た目の基準:
+  - 列: `rounded-2xl border bg-muted/40 p-3`。見出しは色の丸＋ステータス名＋件数の `Badge variant="secondary"`。
+  - カード: `Card size="sm"`。マウスを乗せると影が濃くなる（`hover:shadow-md`）。
+  - 空の状態: 破線枠（`border-dashed`）＋ `text-muted-foreground`。
+  - 読み込み中: 文字ではなく `Skeleton` で骨組みを出す。
+- ボタン:
+  - 主な操作は既定、取り消しは `outline`、削除の確定は `destructive`、目立たせない操作は `ghost`。フォーム内のボタンは `size="sm"`。
+  - アイコンだけのボタンは `size="icon-sm"` にして、`aria-label` で名前を付ける。アイコンには `aria-hidden="true"` を付ける。
+- フォーム:
+  - `FieldGroup` / `Field` / `FieldLabel` で組み、エラーは `FieldError` で出す（`role="alert"` になる）。
+  - エラーのときは `Field` に `data-invalid`、入力欄に `aria-invalid` を付ける。
+  - 選択肢は Base UI の `Select` ではなく `NativeSelect` を使う。中身が `<select>` なので、テストで `fireEvent.change` と `value` がそのまま使える。
+- 確認ダイアログは `AlertDialog`（`ConfirmDialog`）を使う。開いている間は背後の画面が `aria-hidden` になるので、テストでダイアログを開いたまま背後の要素を探すときは `{ hidden: true }` を付ける。
+- 部品を差し替えても、テストが頼りにしている role・名前・ラベル（列=`region`、カード=`article`、フォーム名、ボタン名）は変えない。
+- デザインを変えたら、Playwright MCP でパソコン幅（1280px）とスマホ幅（375px）のスクリーンショットを撮って確認する。
 
 ## 開発コマンド
 
