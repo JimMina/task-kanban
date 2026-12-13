@@ -14,6 +14,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - UI: React 19.3
 - 言語: TypeScript 5
 - スタイリング: Tailwind CSS v4.3
+- UI コンポーネント: shadcn/ui（土台は Base UI、スタイルは `base-nova`、アイコンは `lucide-react`）
 - データベース: Supabase（`@supabase/supabase-js` + `@supabase/ssr`）
 - テスト: Vitest 5 + React Testing Library（jsdom）
 - Lint: ESLint 10（`eslint-config-next`）
@@ -24,6 +25,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `next.config.ts` で `cacheComponents` と `partialPrefetching` が有効。データ取得やキャッシュの書き方はこれらを前提にする。
 - Tailwind CSS v4 は PostCSS ではなく、Turbopack のローダー（`@tailwindcss/turbopack`）経由で `*.css` に適用される。テーマ変数は `src/app/globals.css` の `@theme inline` で定義。
 - ページやレイアウトの props には、Next.js が生成するグローバル型（例: `LayoutProps<"/">`）を使う。
+
+### shadcn/ui
+
+- 設定は `components.json`。部品は `npx shadcn@latest add <名前>` で `src/components/ui/` に追加する（まだ部品は入れていない）。
+- 土台は Radix ではなく Base UI（`@base-ui/react`）。部品の props や API は Context7 で Base UI 版のドキュメントを確認する。
+- クラス名の結合は `@/lib/utils` の `cn()` を使う（`cn` パッケージをそのまま再エクスポートしている）。
+- ダークモードは `.dark` クラス方式（`@custom-variant dark`）。OS の設定では自動で切り替わらない。
+- `shadcn init` は `globals.css` の `--font-sans` を `var(--font-sans)`（自己参照で無効）に書き換えた。`layout.tsx` のフォント変数は `--font-geist-sans` なので、CLI で `globals.css` が変わったときはこの行が `var(--font-geist-sans)` のままか確認する。
 
 ## ディレクトリ構成
 
@@ -36,14 +45,17 @@ task-kanban/
 │   │   ├── actions.ts    # Server Actions（タスクの追加・編集・削除）
 │   │   └── globals.css   # Tailwind 読み込み・テーマ変数（@theme inline）
 │   ├── components/       # カンバン画面のコンポーネント
+│   │   └── ui/           # shadcn/ui の部品（CLI で追加。未作成）
 │   ├── lib/
 │   │   ├── supabase/     # Supabase クライアントと接続確認
-│   │   └── tasks/        # タスクの型・ステータス定義・入力チェック
+│   │   ├── tasks/        # タスクの型・ステータス定義・入力チェック
+│   │   └── utils.ts      # shadcn/ui の cn()
 │   ├── types/
 │   │   └── database.ts   # Supabase から生成した DB の型（手で編集しない）
 │   ├── instrumentation.ts  # サーバー起動時の Supabase 接続チェック
 │   └── __tests__/        # Vitest のテスト
 ├── public/               # 静的ファイル
+├── components.json       # shadcn/ui の設定
 ├── next.config.ts
 ├── vitest.config.mts
 ├── eslint.config.mjs
