@@ -1,25 +1,16 @@
 "use client";
 
-import { type FormEvent, useId, useState } from "react";
+import { useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
-import type { ActionResult } from "@/app/actions";
+import { TaskForm } from "@/components/task-form";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  DESCRIPTION_MAX_LENGTH,
-  TASK_STATUSES,
-  TITLE_MAX_LENGTH,
-  type Task,
-  validateTaskInput,
-} from "@/lib/tasks/validation";
+import type { UpdateTaskAction } from "@/lib/tasks/action-types";
+import type { Task } from "@/lib/tasks/validation";
 
 type TaskCardProps = {
   task: Task;
-  updateTaskAction: (id: string, formData: FormData) => Promise<ActionResult<Task>>;
+  updateTaskAction: UpdateTaskAction;
   onUpdated: (task: Task) => void;
   onDeleteRequest: (task: Task) => void;
 };
@@ -31,34 +22,6 @@ export function TaskCard({
   onDeleteRequest,
 }: TaskCardProps) {
   const [isEditing, setIsEditing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const fieldId = useId();
-
-  function closeEditor() {
-    setIsEditing(false);
-    setError(null);
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    const validation = validateTaskInput(formData);
-    if (!validation.ok) {
-      setError(Object.values(validation.errors).join(" "));
-      return;
-    }
-
-    setPending(true);
-    const result = await updateTaskAction(task.id, formData);
-    setPending(false);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    onUpdated(result.data);
-    closeEditor();
-  }
 
   return (
     <article aria-label={task.title}>
@@ -67,54 +30,18 @@ export function TaskCard({
         className="px-3 shadow-xs transition-shadow hover:shadow-md"
       >
         {isEditing ? (
-          <form aria-label="タスクを編集" onSubmit={handleSubmit}>
-            <FieldGroup className="gap-3">
-              <Field data-invalid={error ? true : undefined}>
-                <FieldLabel htmlFor={`${fieldId}-title`}>タイトル</FieldLabel>
-                <Input
-                  id={`${fieldId}-title`}
-                  name="title"
-                  defaultValue={task.title}
-                  maxLength={TITLE_MAX_LENGTH}
-                  aria-invalid={error ? true : undefined}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor={`${fieldId}-description`}>説明</FieldLabel>
-                <Textarea
-                  id={`${fieldId}-description`}
-                  name="description"
-                  defaultValue={task.description}
-                  maxLength={DESCRIPTION_MAX_LENGTH}
-                  rows={3}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor={`${fieldId}-status`}>ステータス</FieldLabel>
-                <NativeSelect
-                  id={`${fieldId}-status`}
-                  name="status"
-                  defaultValue={task.status}
-                  className="w-full"
-                >
-                  {TASK_STATUSES.map((status) => (
-                    <NativeSelectOption key={status.value} value={status.value}>
-                      {status.label}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </Field>
-              {error && <FieldError>{error}</FieldError>}
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={closeEditor} disabled={pending}>
-                  キャンセル
-                </Button>
-                <Button type="submit" size="sm" disabled={pending}>
-                  保存
-                </Button>
-              </div>
-            </FieldGroup>
-          </form>
+          <TaskForm
+            ariaLabel="タスクを編集"
+            submitLabel="保存"
+            defaultValues={task}
+            showStatusSelect
+            onSubmit={(formData) => updateTaskAction(task.id, formData)}
+            onSuccess={(updated) => {
+              onUpdated(updated);
+              setIsEditing(false);
+            }}
+            onCancel={() => setIsEditing(false)}
+          />
         ) : (
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">

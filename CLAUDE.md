@@ -45,15 +45,24 @@ task-kanban/
 │   │   ├── actions.ts    # Server Actions（タスクの追加・編集・削除）
 │   │   └── globals.css   # Tailwind 読み込み・テーマ変数（@theme inline）
 │   ├── components/       # カンバン画面のコンポーネント
+│   │   ├── task-board-loader.tsx   # Supabase から一覧を取得（Server Component）
+│   │   ├── kanban-board.tsx        # タスク一覧の state、列と削除ダイアログの組み立て
+│   │   ├── kanban-column.tsx       # 1列分（見出し・カード一覧・追加フォーム）
+│   │   ├── task-card.tsx           # タスクカード（表示と編集の切り替え）
+│   │   ├── add-task-form.tsx       # 列ごとの「タスクを追加」ボタンとフォームの開閉
+│   │   ├── task-form.tsx           # 追加・編集で共通のフォーム
+│   │   ├── delete-task-dialog.tsx  # 削除の確認（削除中・エラーの state を持つ）
+│   │   ├── confirm-dialog.tsx      # 汎用の確認ダイアログ
+│   │   ├── board-skeleton.tsx      # 読み込み中の骨組み
 │   │   └── ui/           # shadcn/ui の部品（CLI で追加。手で編集しない）
 │   ├── lib/
 │   │   ├── supabase/     # Supabase クライアントと接続確認
-│   │   ├── tasks/        # タスクの型・ステータス定義・入力チェック
+│   │   ├── tasks/        # タスクの型・ステータス定義・入力チェック・Server Actions の型
 │   │   └── utils.ts      # shadcn/ui の cn()
 │   ├── types/
 │   │   └── database.ts   # Supabase から生成した DB の型（手で編集しない）
 │   ├── instrumentation.ts  # サーバー起動時の Supabase 接続チェック
-│   └── __tests__/        # Vitest のテスト
+│   └── __tests__/        # Vitest のテスト（helpers/ はテスト用の共通データ）
 ├── public/               # 静的ファイル
 ├── components.json       # shadcn/ui の設定
 ├── next.config.ts
@@ -89,7 +98,10 @@ task-kanban/
 ## タスク機能の構成
 
 - 読み込み: `page.tsx` → `<Suspense>` → `TaskBoardLoader`（async Server Component。Supabase から取得）→ `KanbanBoard`（Client Component）
+- 画面の部品: `KanbanBoard` → `KanbanColumn`（列ごと）→ `TaskCard` / `AddTaskForm`。削除確認は `KanbanBoard` が `DeleteTaskDialog` を出す。
 - 書き込み: `src/app/actions.ts` の Server Actions。戻り値は `ActionResult<T>`（`{ ok: true, data }` または `{ ok: false, error }`）で、例外は投げない。成功したら `refresh()` を呼ぶ。
+- Client Components が props で受け取る action の型は `@/lib/tasks/action-types`（`CreateTaskAction` / `UpdateTaskAction` / `DeleteTaskAction`）を使い、関数型を手で書かない。
+- フォーム: 追加（`AddTaskForm`）と編集（`TaskCard`）はどちらも `TaskForm` を使う。入力チェック・送信中・エラー表示は `TaskForm` にまとまっているので、フォームの項目や挙動はここを変える。
 - すぐに反映する仕組み: `KanbanBoard` はタスクをローカル state で持ち、action の結果ですぐ更新する。サーバーから新しい `initialTasks` が届いたら、その内容に置き換える。
 - 入力チェック: `validateTaskInput()` をクライアントとサーバーの両方で使う。文字数はコードポイントで数える（DB の `char_length` と同じ）。
 - ステータス: 値と表示名は `TASK_STATUSES` で一元管理する。DB の `status` は string 型なので、`toTask()` で `Task` 型に変換してから使う。
@@ -98,7 +110,7 @@ task-kanban/
 ## デザインルール
 
 - UI は shadcn/ui の部品で組む。素の `<button>` や `<input>` に見た目のクラスを直接書かない。必要な部品がなければ `npx shadcn@latest add` で追加する。
-- 色はテーマ変数のクラス（`bg-card` / `bg-muted` / `text-muted-foreground` / `text-destructive` / `border` など）を使う。`zinc-500` や `red-600` のような色を直接書かない。例外はステータスの色の丸の未着手（`slate-400`）だけ（`kanban-board.tsx` の `STATUS_DOT_CLASS`: 未着手=slate、進行中=`bg-gold`、完了=`bg-primary`）。
+- 色はテーマ変数のクラス（`bg-card` / `bg-muted` / `text-muted-foreground` / `text-destructive` / `border` など）を使う。`zinc-500` や `red-600` のような色を直接書かない。例外はステータスの色の丸の未着手（`slate-400`）だけ（`kanban-column.tsx` の `STATUS_DOT_CLASS`: 未着手=slate、進行中=`bg-gold`、完了=`bg-primary`）。
 - 配色は緑（`--primary`）とゴールド（`--gold`、`globals.css` で追加した独自変数。クラスは `bg-gold` / `text-gold`）。ゴールドは白背景で文字色にすると読みにくいので、背景・丸・アイコンだけに使う。
 - 見た目の基準:
   - 列: `rounded-2xl border bg-muted/40 p-3`。見出しは色の丸＋ステータス名＋件数の `Badge variant="secondary"`。
@@ -154,6 +166,7 @@ task-kanban/
 - Vitest は `async` Server Components をサポートしない。それらと App Router のナビゲーションは E2E テストの対象になる。
 - Vitest の `globals` が無効なので、React Testing Library の自動 cleanup は効かない。1つのファイルで何度も `render` するときは `afterEach(cleanup)` を書く。
 - Client Components は Server Actions を props で受け取るので、テストでは `vi.fn()` を渡す（モジュールのモックは不要）。Server Actions のテストでは、`@/lib/supabase/server` と `next/cache` だけをモックする。
+- テスト用のタスクは `src/__tests__/helpers/task-fixtures.ts` の `buildTask()` で作る（ファイル名が `*.test.*` ではないので、テストとしては実行されない）。
 - 画面要素の探し方: 列は `region`（名前はステータス名）、タスクカードは `article`（名前はタイトル）、削除確認は `alertdialog`。
 - モックを使うテストでは、DB の権限や RLS は確かめられない。テーブルや権限を変えたら、Supabase MCP（`execute_sql` やログ）と実際の画面でも確認する。
 

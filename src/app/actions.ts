@@ -2,14 +2,13 @@
 
 import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import type { ActionResult } from "@/lib/tasks/action-types";
 import {
   type Task,
   type TaskInputErrors,
   toTask,
   validateTaskInput,
 } from "@/lib/tasks/validation";
-
-export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
 const MISSING_ID_ERROR = "タスクが指定されていません";
 
