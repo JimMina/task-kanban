@@ -1,12 +1,12 @@
 "use client";
 
 import { type FormEvent, useId, useState } from "react";
-import type { ActionResult } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import type { TaskSubmitAction } from "@/lib/tasks/action-types";
 import {
   DESCRIPTION_MAX_LENGTH,
   TASK_STATUSES,
@@ -27,7 +27,7 @@ type TaskFormProps = {
   descriptionRows?: number;
   autoFocus?: boolean;
   className?: string;
-  onSubmit: (formData: FormData) => Promise<ActionResult<Task>>;
+  onSubmit: TaskSubmitAction;
   onSuccess: (task: Task) => void;
   onCancel: () => void;
 };
@@ -50,7 +50,7 @@ export function TaskForm({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const fieldId = useId();
-  const status = defaultValues.status ?? "todo";
+  const status = defaultValues.status ?? TASK_STATUSES[0].value;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

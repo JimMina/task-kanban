@@ -24,6 +24,7 @@ export function DeleteTaskDialog({
 
   async function handleConfirm() {
     setPending(true);
+    setError(null);
     const result = await deleteTaskAction(task.id);
     setPending(false);
     if (!result.ok) {
